@@ -287,7 +287,7 @@ async def test_listen_for_user_stream_connection_error_warns_and_retries(
 
     assert mock_connect.call_count == 2
     mock_warning.assert_called_once()
-    mock_sleep.assert_called_once_with(data_source._RETRY_DELAY_S)
+    mock_sleep.assert_awaited_once_with(data_source._RETRY_DELAY_S)
     assert mock_interrupt.call_count == 2
     assert data_source._ws_assistant is None
 
@@ -310,7 +310,10 @@ async def test_listen_for_user_stream_generic_exception_sleeps_and_propagates_ca
         await data_source.listen_for_user_stream(queue)
 
     mock_exception.assert_called_once()
-    assert f"{data_source._RETRY_DELAY_S} seconds" in mock_exception.call_args.args[0]
-    mock_sleep.assert_called_once_with(data_source._RETRY_DELAY_S)
+    assert mock_exception.call_args.args[0] == (
+        "Unexpected error while listening to user stream. "
+        f"Retrying after {data_source._RETRY_DELAY_S} seconds..."
+    )
+    mock_sleep.assert_awaited_once_with(data_source._RETRY_DELAY_S)
     mock_interrupt.assert_called_once()
     assert data_source._ws_assistant is None
