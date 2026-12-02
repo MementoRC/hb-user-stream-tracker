@@ -278,6 +278,7 @@ async def test_listen_for_user_stream_connection_error_warns_and_retries(
             "_connected_websocket_assistant",
             AsyncMock(side_effect=[connection_exception, asyncio.CancelledError()]),
         ) as mock_connect,
+        patch.object(data_source, "_sleep", AsyncMock()) as mock_sleep,
         patch.object(data_source, "_on_user_stream_interruption", AsyncMock()) as mock_interrupt,
         patch.object(data_source.logger(), "warning") as mock_warning,
         pytest.raises(asyncio.CancelledError),
@@ -286,6 +287,7 @@ async def test_listen_for_user_stream_connection_error_warns_and_retries(
 
     assert mock_connect.call_count == 2
     mock_warning.assert_called_once()
+    mock_sleep.assert_awaited_once_with(data_source._RETRY_DELAY_S)
     assert mock_interrupt.call_count == 2
     assert data_source._ws_assistant is None
 
@@ -308,6 +310,10 @@ async def test_listen_for_user_stream_generic_exception_sleeps_and_propagates_ca
         await data_source.listen_for_user_stream(queue)
 
     mock_exception.assert_called_once()
-    mock_sleep.assert_called_once_with(1.0)
+    assert mock_exception.call_args.args[0] == (
+        "Unexpected error while listening to user stream. "
+        f"Retrying after {data_source._RETRY_DELAY_S} seconds..."
+    )
+    mock_sleep.assert_awaited_once_with(data_source._RETRY_DELAY_S)
     mock_interrupt.assert_called_once()
     assert data_source._ws_assistant is None

@@ -19,6 +19,7 @@ if TYPE_CHECKING:
 
 class UserStreamTrackerDataSource(metaclass=ABCMeta):  # noqa: B024
     _logger: HummingbotLogger | None = None
+    _RETRY_DELAY_S: float = 5.0
     _manage_listen_key_task: asyncio.Task[Any] | None
 
     def __init__(self) -> None:
@@ -64,11 +65,13 @@ class UserStreamTrackerDataSource(metaclass=ABCMeta):  # noqa: B024
                 self.logger().warning(
                     f"The websocket connection was closed ({connection_exception})"
                 )
+                await self._sleep(self._RETRY_DELAY_S)
             except Exception:
                 self.logger().exception(
-                    "Unexpected error while listening to user stream. Retrying after 5 seconds..."
+                    "Unexpected error while listening to user stream. "
+                    f"Retrying after {self._RETRY_DELAY_S} seconds..."
                 )
-                await self._sleep(1.0)
+                await self._sleep(self._RETRY_DELAY_S)
             finally:
                 await self._on_user_stream_interruption(websocket_assistant=self._ws_assistant)
                 self._ws_assistant = None
