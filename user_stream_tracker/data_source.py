@@ -69,12 +69,17 @@ class UserStreamTrackerDataSource(metaclass=ABCMeta):  # noqa: B024
             except Exception:
                 self.logger().exception(
                     "Unexpected error while listening to user stream. "
-                    f"Retrying after {self._RETRY_DELAY_S} seconds..."
+                    f"Retrying after {self._format_retry_delay()} seconds..."
                 )
                 await self._sleep(self._RETRY_DELAY_S)
             finally:
                 await self._on_user_stream_interruption(websocket_assistant=self._ws_assistant)
                 self._ws_assistant = None
+
+    def _format_retry_delay(self) -> str:
+        """Render integral delays as ints (5.0 -> "5", parent log contract), others exactly."""
+        delay = self._RETRY_DELAY_S
+        return str(int(delay)) if float(delay).is_integer() else str(delay)
 
     async def _connected_websocket_assistant(self) -> WSAssistant:
         """

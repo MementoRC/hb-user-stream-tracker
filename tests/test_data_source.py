@@ -311,9 +311,41 @@ async def test_listen_for_user_stream_generic_exception_sleeps_and_propagates_ca
 
     mock_exception.assert_called_once()
     assert mock_exception.call_args.args[0] == (
-        "Unexpected error while listening to user stream. "
-        f"Retrying after {data_source._RETRY_DELAY_S} seconds..."
+        "Unexpected error while listening to user stream. Retrying after 5 seconds..."
     )
     mock_sleep.assert_awaited_once_with(data_source._RETRY_DELAY_S)
     mock_interrupt.assert_called_once()
     assert data_source._ws_assistant is None
+
+
+@pytest.mark.parametrize(
+    ("delay", "expected"),
+    [(5.0, "5"), (2.5, "2.5"), (1234567.0, "1234567"), (0.1234567, "0.1234567"), (1e-05, "1e-05")],
+)
+def test_format_retry_delay_is_not_rounded(
+    data_source: MockUserStreamTrackerDataSource, delay: float, expected: str
+) -> None:
+    data_source._RETRY_DELAY_S = delay
+    assert data_source._format_retry_delay() == expected
+
+
+async def test_listen_for_user_stream_retry_log_renders_overridden_delay(
+    data_source: MockUserStreamTrackerDataSource,
+) -> None:
+    queue: asyncio.Queue = asyncio.Queue()
+    data_source._RETRY_DELAY_S = 2.5
+
+    with (
+        patch.object(
+            data_source, "_connected_websocket_assistant", AsyncMock(side_effect=RuntimeError("x"))
+        ),
+        patch.object(data_source, "_sleep", AsyncMock(side_effect=asyncio.CancelledError())),
+        patch.object(data_source, "_on_user_stream_interruption", AsyncMock()),
+        patch.object(data_source.logger(), "exception") as mock_exception,
+        pytest.raises(asyncio.CancelledError),
+    ):
+        await data_source.listen_for_user_stream(queue)
+
+    assert mock_exception.call_args.args[0] == (
+        "Unexpected error while listening to user stream. Retrying after 2.5 seconds..."
+    )
