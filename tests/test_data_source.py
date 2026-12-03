@@ -318,6 +318,17 @@ async def test_listen_for_user_stream_generic_exception_sleeps_and_propagates_ca
     assert data_source._ws_assistant is None
 
 
+@pytest.mark.parametrize(
+    ("delay", "expected"),
+    [(5.0, "5"), (2.5, "2.5"), (1234567.0, "1234567"), (0.1234567, "0.1234567"), (1e-05, "1e-05")],
+)
+def test_format_retry_delay_is_not_rounded(
+    data_source: MockUserStreamTrackerDataSource, delay: float, expected: str
+) -> None:
+    data_source._RETRY_DELAY_S = delay
+    assert data_source._format_retry_delay() == expected
+
+
 async def test_listen_for_user_stream_retry_log_renders_overridden_delay(
     data_source: MockUserStreamTrackerDataSource,
 ) -> None:
