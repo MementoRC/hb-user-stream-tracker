@@ -69,7 +69,7 @@ class UserStreamTrackerDataSource(metaclass=ABCMeta):  # noqa: B024
             except Exception:
                 self.logger().exception(
                     "Unexpected error while listening to user stream. "
-                    f"Retrying after {self._RETRY_DELAY_S} seconds..."
+                    f"Retrying after {self._RETRY_DELAY_S:g} seconds..."
                 )
                 await self._sleep(self._RETRY_DELAY_S)
             finally:
