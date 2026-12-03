@@ -36,6 +36,21 @@ consumers can adopt it without import renaming.
 - **Async-First**: Built on asyncio; all I/O is non-blocking
 - **Strict Typing**: mypy strict mode throughout
 
+## Data source port
+
+`UserStreamTracker` is typed against `UserStreamDataSourceProtocol`
+(`from user_stream_tracker import UserStreamDataSourceProtocol`), a structural port:
+implementers need not import or subclass anything. `UserStreamTrackerDataSource` is the
+bundled WebSocket-based implementation. The contract:
+
+- `listen_for_user_stream(output)` runs until cancelled, never returns on its own,
+  re-raises `asyncio.CancelledError`, and survives reconnects. Messages are put on `output`
+  with `put_nowait` as raw exchange payloads.
+- `stop()` is async, idempotent, safe before the first listen, and must not close a socket
+  the data source does not own.
+- `last_recv_time` is float epoch seconds, 0 before the first message and while
+  disconnected (consumers test `> 0` for readiness).
+
 ## Installation
 
 ```bash
